@@ -330,6 +330,7 @@ footer a{color:var(--text-dim)}
 <body>
 
 <header>
+  <a class="iconbtn" id="homeBtn" href="../" title="All games" aria-label="All games" style="display:grid;place-items:center;text-decoration:none;color:inherit"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 11.2 12 4l9 7.2M5.5 9.6V20h4.6v-5.4h3.8V20h4.6V9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
   <h1>LUDO<span class="spark"> ✦</span></h1>
   <div class="banner" id="banner"><span class="chip" id="turnChip"></span><span class="msg" id="turnMsg">Loading…</span></div>
   <button class="iconbtn" id="gearBtn" title="Settings" aria-label="Settings">⚙</button>
@@ -381,7 +382,7 @@ footer a{color:var(--text-dim)}
   </aside>
 </main>
 
-<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 24</span></footer>
+<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 25</span></footer>
 <div id="toast"></div>
 
 <!-- settings -->
@@ -1847,6 +1848,17 @@ function leaveWarning(){
                                               : 'This ends the online game for everyone at the table.';
   return isHost ? 'This closes the room for everyone waiting in it.' : 'You will give up your seat at this table.';
 }
+// The home button (Robert, 2026-12-26): back to the page that lists all the games. With a
+// game under way it asks first. An online table is not closed: the player can come back and
+// rejoin, and meanwhile the stand-in rule applies like any other absence.
+document.getElementById('homeBtn').addEventListener('click', e=>{
+  const live = online && roomRef && !leftMsg && gameIdOnline>0 && game.winner==null;
+  const local = !online && game.winner==null && game.tokens.some(t=>t.state!=='base');
+  if(!live && !local) return;                              // follow the link
+  e.preventDefault();
+  ask('Go to the home page?', live ? 'The table stays open. Come back to this page to rejoin it.' : 'The game on the board will be lost.',
+      'Go home', 'Keep playing', ()=>{ location.href='../'; });
+});
 document.getElementById('newGameBtn').addEventListener('click', ()=>{
   hideOverlay(settingsOverlay);
   const w=leaveWarning();

@@ -251,6 +251,7 @@ board.
   **Leave table**, which asks first. When someone leaves, the others get a box
   (`askLeftTable`: "X left the table", New game / View board) on top of the banner. Banner
   and toast text now wrap on narrow screens.
+- **Home button** (build 25, Robert 2026-12-26): `#homeBtn` in the header links to `../` (the games home page). With a game in progress it asks first; an online table is left open (rejoin on return, the stand-in rule covers the absence).
 - **Invite link** (build 22, Robert 2026-12-26): every player in the lobby sees the room code
   and a "Share invite link" button (`shareInvite`: the phone's share sheet, else copy to
   clipboard, else the link as text). The link is the game's address with `?room=1234`; on load
