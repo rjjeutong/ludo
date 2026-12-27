@@ -4,7 +4,7 @@
       "$room": {
         ".read": "auth != null",
 
-        ".write": "auth != null && (!$room.beginsWith('ludo-') || (!data.exists() && newData.child('host').val() === auth.uid) || data.child('host').val() === auth.uid)",
+        ".write": "auth != null && (!$room.beginsWith('ludo-') || (!data.exists() && newData.child('host').val() === auth.uid) || data.child('host').val() === auth.uid || ((data.child('status').val() === 'abandoned' || data.child('createdAt').val() < now - 86400000) && newData.child('host').val() === auth.uid))",
 
         "players": {
           "$seat": {
@@ -26,6 +26,19 @@
           }
         },
 
+        "presence": {
+          "$seat": {
+            ".write": "auth != null && $room.beginsWith('ludo-') && data.parent().parent().child('players').child($seat).val() === auth.uid",
+            ".validate": "!$room.beginsWith('ludo-') || (newData.hasChildren(['on','ts']) && newData.child('on').isBoolean() && newData.child('ts').isNumber())"
+          }
+        },
+
+        "left": {
+          "$seat": {
+            ".write": "auth != null && $room.beginsWith('ludo-') && newData.val() === true && data.parent().parent().child('players').child($seat).val() === auth.uid"
+          }
+        },
+
         "status": {
           ".write": "auth != null && $room.beginsWith('ludo-') && newData.val() === 'abandoned' && data.parent().child('members').child(auth.uid).exists()"
         },
@@ -40,7 +53,7 @@
           "$gid": {
             "$evt": {
               ".write": "auth != null && $room.beginsWith('ludo-') && !data.exists() && newData.child('uid').val() === auth.uid && data.parent().parent().parent().child('members').child(auth.uid).exists()",
-              ".validate": "!$room.beginsWith('ludo-') || (newData.hasChildren(['k','seat','uid','ts']) && (newData.child('k').val() === 'roll' || newData.child('k').val() === 'act') && newData.child('seat').isNumber() && newData.child('seat').val() >= 0 && newData.child('seat').val() <= 3 && newData.child('ts').isNumber())"
+              ".validate": "!$room.beginsWith('ludo-') || (newData.hasChildren(['k','seat','uid','ts']) && (newData.child('k').val() === 'roll' || newData.child('k').val() === 'act') && newData.child('seat').isNumber() && newData.child('seat').val() >= 0 && newData.child('seat').val() <= 3 && newData.child('ts').isNumber() && (!newData.child('n').exists() || newData.child('n').isNumber()))"
             }
           }
         },

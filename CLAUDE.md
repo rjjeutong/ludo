@@ -195,23 +195,41 @@ board.
   `legalActionsFor` (deterministic — state is in lockstep). The host drives AI seats and
   broadcasts their rolls/moves exactly like a human seat. Turn advancement needs no event —
   it's deterministic from the inputs. **Undo is offline-only** (can't unsend a move).
+- **Event order:** every event carries `n`, its index in the game (`appliedCount` on the sender:
+  mine + remote events applied so far). `queueRemote()` keeps the queue sorted by `n`;
+  `pumpRemote()` applies only `n === appliedCount` (drops duplicates, waits on gaps), and only
+  when the engine is idle (expecting a roll) or in dispatch (expecting an act) for that seat.
+  Anything else with a matching `n` means the log and our engine disagree → `outOfSync()`
+  rebuilds the game from the log (`resyncFromLog`, once; a second failure at the same spot
+  gives up with "out of sync"). Older builds' events without `n` keep arrival order.
 - **Rematch:** each human flags `rematch/<seat>`; once all human seats have flagged it the
-  host bumps `game/id` and clears the flags; every client restarts on the id change.
-- **Disconnect (presence):** a `.info/connected` watcher (`armPresence`/`refreshPresence`)
-  arms stage-appropriate `onDisconnect` ops. **Lobby** (`status:'waiting'`): a drop only
-  frees the seat (`players/<seat>` + `members/<uid>` removed) — a locked phone must never
-  brick the room — and on reconnect the client re-claims its seat by transaction.
-  **Playing:** a drop still flips `status:'abandoned'` and the others see "a player left".
-  Leaving deliberately mirrors this: `netLeave()` frees just the seat for a lobby joiner,
-  abandons the room otherwise; `newGame()` calls it too, so a local New Game can no longer
-  strand the table silently. A lobby joiner whose room is closed under them gets
-  "The room was closed." (`listenRoom`'s abandoned branch).
-- **Chat:** `messages` is a persistent push feed (survives rematches). `attachChat()` shows
-  the chat card and subscribes once per room via `limitToLast(100)`; `sendChatMsg()` pushes
-  `{seat,text,ts,uid}`; incoming messages are dropped unless `seat` is a valid seat index and
-  `text` is a string (re-truncated to 200 chars). `appendChatMsg()` renders each line
-  labelled by the sender's color ("You" for `mySeat`), with the body added as a text node
-  (no HTML injection).
+  host bumps `game/id` and clears the flags; every client restarts on the id change. The
+  opening roll rotates with the game id (`game.turn = (id-1) % order.length`). While waiting,
+  the banner lists who hasn't accepted yet (`rematchWaitingOn`).
+- **Presence (never ends a game):** each seat keeps `presence/<seat> = {on, ts}` with an
+  `onDisconnect` flipping it off and a `.info/connected` watcher (`armPresence`/`refreshPresence`)
+  setting it back on. A dropped connection (locked phone, app switch, wifi blip) no longer
+  frees a seat or abandons the room: the lobby shows "reconnecting…" (the host can **Remove** an
+  absent joiner, `kickSeat`; Start needs everyone present), the game banner shows
+  "⏳ Waiting for X to reconnect…" (`awaitingSeat`, incl. "the host" for AI seats), the roster
+  tags the seat *away*, and after 90 s the banner suggests New Game to leave. Missed events
+  arrive from Firebase the moment the player is back. Only a deliberate leave marks the room:
+  `netLeave()` frees just the seat for a lobby joiner, otherwise writes `left/<seat>` and
+  `status:'abandoned'` (as separate writes — a multi-path update is all-or-nothing under the
+  rules). Everyone else gets "🚪 X left the table — the game ended." (`roomClosed`, `leftMsg`);
+  the win screen's button becomes **Leave table**. `newGame()` calls `netLeave()` too. Opening Play Online from Settings while a game is running shows the lobby screen with a **Back to game** button (`olBackBtn`, set in `olScreen`) and a tap outside closes it; before build 21 its only button was Leave.
+- **Rejoin after a reload:** the room code is kept in `localStorage` (`ludo-room`). On load
+  `checkRejoin()` finds the room and, if this uid still holds a seat and the room is
+  `waiting`/`playing`, shows a **Rejoin** screen (`resumeRoom`). Joining your own room's code
+  does the same. Mid-game the client replays the whole `events/g<id>` log through the real
+  engine: `pendingReplay` → `startOnlineGame` sets `replaying=true` (so `drivenByMe()` is false
+  for every seat and nothing is generated locally), `attachEvents(true)` reads the log length,
+  and `drainReplay()` pumps timers (`pumpTimers(true)`) and events with `fastForward` on
+  (instant `animate`, muted `tone`/`toast`) until `appliedCount >= replayTotal`; `finishReplay()`
+  then re-arms the AI/roll driver for the current phase (`resumeDrive`). The same path serves
+  `resyncFromLog()`.
+- Room rules are adopted from the host while online and restored from `localRulesBackup`
+  when you leave (they used to leak into the player's saved settings).
 - Firebase compat SDK (app/database/auth) is loaded from CDN in `<head>`. To use a dedicated
   Ludo project instead, swap `FIREBASE_CONFIG`.
 
