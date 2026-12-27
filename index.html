@@ -382,7 +382,7 @@ footer a{color:var(--text-dim)}
   </aside>
 </main>
 
-<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 25</span></footer>
+<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 26</span></footer>
 <div id="toast"></div>
 
 <!-- settings -->
@@ -390,6 +390,12 @@ footer a{color:var(--text-dim)}
   <div class="modal">
     <h2>Settings</h2>
     <p class="sub">Changing opponents starts a new game. Rules and piece count are on the main screen.</p>
+    <div class="setting">
+      <div class="lab"><b>Language</b></div>
+      <div class="seg" data-noi18n>
+        <button data-lang="en" onclick="setLang('en')">English</button><button data-lang="fr" onclick="setLang('fr')">Fran&ccedil;ais</button>
+      </div>
+    </div>
     <div class="setting">
       <div class="lab"><b>AI opponents</b><span>Starts a new game.</span></div>
       <div class="seg" id="aiSeg">
@@ -566,6 +572,237 @@ footer a{color:var(--text-dim)}
   </div>
 </div>
 
+<script id="i18n">
+/* ── French / English (Robert, 2026-12-26) ──────────────────────────────────────────
+   The game's own code writes English. This layer shows it in French when the player
+   chose French: it watches the page and swaps each piece of text as it appears, using
+   FR (whole phrases) and RX (phrases with a name or a number in them). A phrase with no
+   entry stays in English. The choice is shared by every page of the site
+   (localStorage 'pgh-lang'); with no choice yet, a phone set to French starts in French.
+   To add a phrase: put the English text, exactly as the code writes it, in FR or RX. */
+(function(){
+  'use strict';
+  const STORE='pgh-lang';
+  const TITLE_FR='Ludo — Night Carnival';
+  const COL={Crimson:'Rouge',Emerald:'Vert',Amber:'Jaune',Cobalt:'Bleu'};
+  // a name inside a sentence: "You", a seat colour, or a player's own name
+  const nm=x=>x==='You'?'Vous':(COL[x]||(x==='Player'?'Joueur':x==='A player'?'Un joueur':x));
+  const vb=(x,vous,il)=>x==='You'?'Vous '+vous:nm(x)+' '+il;
+  const list=s=>s.split(' & ').map(nm).join(' et ');
+  const host=x=>{ const m=/^the host \((.+)\)$/.exec(x); return m?"l'hôte ("+nm(m[1])+')':nm(x); };
+  const LEVEL={easy:'facile',medium:'moyen',hard:'difficile'};
+  const THEME={'Night Carnival':'Night Carnival','Classic':'Classique','Tavern':'Taverne','Arcade':'Arcade'};
+  const FR={
+    'Loading…':'Chargement…','Roll':'Lancer','Roll again!':'Relancez !','Roll a 6 to leave base.':'Faites un 6 pour sortir de la base.',
+    '↶ Undo last move':'↶ Annuler le dernier coup','Table chat':'Discussion','Send':'Envoyer','House Rules':'Règles maison',
+    'Prisoner rule':'Règle des prisonniers',
+    'Captured tokens get caged by the capturer — spend a rolled 6 to free one.':'Les pions capturés sont emprisonnés par le preneur — utilisez un 6 pour en libérer un.',
+    'Wall rule':'Règle du mur',
+    'Two+ of your tokens form a wall nobody can pass. Stack more to grow it.':"Deux pions ou plus sur une case forment un mur infranchissable. Empilez-en d'autres pour l'agrandir.",
+    'Pieces per player':'Pions par joueur','Changing this starts a new game.':'Ce changement lance une nouvelle partie.',
+    '📜 How to play':'📜 Comment jouer',
+    'First to bring all tokens home wins · captures are mandatory ·':'Le premier à ramener tous ses pions gagne · les prises sont obligatoires ·',
+    'rules':'règles','Settings':'Réglages','Language':'Langue',
+    'Changing opponents starts a new game. Rules and piece count are on the main screen.':"Changer d'adversaires lance une nouvelle partie. Les règles et le nombre de pions sont sur l'écran principal.",
+    'AI opponents':'Adversaires ordinateur','Starts a new game.':'Lance une nouvelle partie.','Difficulty':'Difficulté',
+    'How sharply the AI plays. Applies right away.':"La force de l'ordinateur. S'applique tout de suite.",
+    'Easy':'Facile','Medium':'Moyen','Hard':'Difficile','Your color':'Votre couleur',
+    'Pick your seat — starts a new game.':'Choisissez votre place — lance une nouvelle partie.','Board theme':'Thème du plateau',
+    'Style only — token colors stay the same.':'Apparence seulement — les couleurs des pions ne changent pas.','Sound':'Son',
+    'Dice, moves, captures & fanfares.':'Dés, coups, prises et fanfares.','Multiplayer':'Multijoueur',
+    'Play with friends in real time — no account needed.':'Jouez avec des amis en temps réel — aucun compte requis.',
+    '🌐 Play Online':'🌐 En ligne','LUDO':'LUDO','Night Carnival':'Night Carnival','Arcade':'Arcade','New Game':'Nouvelle partie','Done':'Terminé','How to play':'Comment jouer',
+    'Night Carnival house rules.':'Les règles maison de Night Carnival.','Got it':'Compris','Victory!':'Victoire !','Play Again':'Rejouer',
+    'Rematch':'Revanche','Leave table':'Quitter la table','View board':'Voir le plateau','Keep playing':'Continuer','Play Online':'Jouer en ligne',
+    'Real-time games with friends — no account needed.':'Parties en temps réel entre amis — aucun compte requis.',
+    'Your name (shown to the other players)':'Votre nom (visible par les autres joueurs)','Create a room':'Créer une table',
+    'Join with a code':'Rejoindre avec un code','Cancel':'Annuler','Players at the table':'Joueurs à la table',
+    'Total seats in play.':'Nombre total de places.','Computer players':'Joueurs ordinateur',
+    'The rest are humans (you + friends who join).':'Les autres sont des personnes (vous + les amis qui rejoignent).',
+    'Back':'Retour','Create room':'Créer la table',"Enter your host's 4-digit code:":"Entrez le code à 4 chiffres de l'hôte :",
+    'Enter the 4-digit code.':'Entrez le code à 4 chiffres.','Join':'Rejoindre','Share this code:':'Partagez ce code :',
+    'Share invite link':"Partager le lien d'invitation",'Leave':'Quitter','Back to game':'Retour à la partie','Start game':'Commencer',
+    'Connecting…':'Connexion…','OK':'OK','Your table is still open.':'Votre table est toujours ouverte.',
+    'Rejoin to pick up where you left off.':'Reprenez là où vous vous étiez arrêté.','Forget it':'Oublier','Rejoin':'Reprendre',
+    'All games':'Tous les jeux','Die':'Dé','Message…':'Message…','Anonymous':'Anonyme',
+    'Crimson':'Rouge','Emerald':'Vert','Amber':'Jaune','Cobalt':'Bleu','Classic':'Classique','Tavern':'Taverne',
+    'You':'Vous','Computer':'Ordinateur','Player':'Joueur','waiting…':'en attente…','· reconnecting…':'· reconnexion…','Remove':'Retirer',
+    'away':'absent','Say hi 👋':'Dites bonjour 👋','Stay':'Rester','Leave the table?':'Quitter la table ?',
+    'This closes the table for everyone. Rematch keeps you all together.':'Cela ferme la table pour tout le monde. La revanche vous garde tous ensemble.',
+    'This ends the online game for everyone at the table.':'Cela termine la partie en ligne pour toute la table.',
+    'This closes the room for everyone waiting in it.':'Cela ferme la table pour tous ceux qui attendent.',
+    'You will give up your seat at this table.':'Vous céderez votre place à cette table.',
+    'This closes the table for everyone.':'Cela ferme la table pour tout le monde.',
+    'Go to the home page?':"Retour à l'accueil ?",'Go home':'Accueil',
+    'The table stays open. Come back to this page to rejoin it.':'La table reste ouverte. Revenez sur cette page pour la reprendre.',
+    'The game on the board will be lost.':'La partie en cours sera perdue.',
+    'The game has ended. Start a new game, or look at the board first.':"La partie est terminée. Lancez une nouvelle partie, ou regardez d'abord le plateau.",
+    'New game':'Nouvelle partie','A player left the table':'Un joueur a quitté la table',
+    'Catching up…':'Mise à jour…','⚔ Capture is mandatory — use a lit token':'⚔ Prise obligatoire — jouez un pion éclairé',
+    '📡 You are offline — reconnecting…':'📡 Vous êtes hors ligne — reconnexion…',
+    '🚪 A player left — the game ended.':'🚪 Un joueur est parti — la partie est terminée.',
+    'Your move — tap a glowing token':'À vous — touchez un pion lumineux','Your turn — roll the die!':'À vous — lancez le dé !',
+    '🤖 The computer is holding your seat — one moment…':"🤖 L'ordinateur tient votre place — un instant…",
+    'A 6! Roll again':'Un 6 ! Relancez','Keep rolling while you get 6s.':'Relancez tant que vous faites des 6.',
+    'Capture is mandatory this turn.':'Prise obligatoire ce tour-ci.',
+    'Link copied. Paste it in a message to your friends.':'Lien copié. Collez-le dans un message à vos amis.',
+    'All of your tokens made it home. Take a bow!':'Tous vos pions sont rentrés. Bravo !',
+    'Better luck next round — the carnival never sleeps.':'Plus de chance la prochaine fois — le carnaval ne dort jamais.',
+    'A 6! Roll again — you move after the rolling stops':'Un 6 ! Relancez — vous jouerez après les lancers',
+    'Locked during online play — leave the table first':"Bloqué pendant une partie en ligne — quittez d'abord la table",
+    'Prisoners returned to their bases':'Prisonniers renvoyés à leur base',
+    'Tap the bar at the top to bring this back':'Touchez la barre du haut pour revenir ici',
+    'You are back — your seat is yours again':'Vous êtes de retour — votre place est à vous',
+    '⚔ Capture is mandatory — capturing routes stay lit':'⚔ Prise obligatoire — les trajets de prise restent éclairés',
+    '🎲 This piece can take either die — tap the die you want first':"🎲 Ce pion peut utiliser l'un ou l'autre dé — touchez d'abord le dé voulu",
+    'Could not reach Firebase. Check your connection.':'Serveur de jeu injoignable. Vérifiez votre connexion.',
+    'Creating room…':'Création de la table…','Joining…':'Connexion à la table…','Rejoining…':'Reprise…',
+    'Room not found or already closed.':'Table introuvable ou déjà fermée.','That game has already started.':'Cette partie a déjà commencé.',
+    'That room is already full.':'Cette table est complète.','The room was closed.':'La table a été fermée.',
+    'You were removed from the room.':'Vous avez été retiré de la table.',
+    'Could not get a free room code — please try again.':"Impossible d'obtenir un code libre — réessayez.",
+    'Join my Ludo table':'Rejoins ma table de Ludo',
+  };
+  const RX=[
+    [/^build \d+$/, m=>m[0]],
+    [/^🚪 (.+) left the table — the game ended\.$/, m=>'🚪 '+nm(m[1])+' a quitté la table — la partie est terminée.'],
+    [/^(.+) left the table$/, m=>nm(m[1])+' a quitté la table'],
+    [/^(.+) is (moving|rolling)…$/, m=>nm(m[1])+(m[2]==='moving'?' joue…':' lance le dé…')],
+    [/^Spend your dice \((.+)\) — tap a die, then a token$/, m=>'Jouez vos dés ('+m[1]+') — touchez un dé, puis un pion'],
+    [/^Your turn — roll the die! \(You are (\w+)\)$/, m=>'À vous — lancez le dé ! (Vous êtes '+nm(m[1])+')'],
+    [/^🤖 The computer is playing for (.+) until they are back$/, m=>"🤖 L'ordinateur joue pour "+nm(m[1])+" jusqu'à son retour"],
+    [/^🤖 The computer is playing for (.+)$/, m=>"🤖 L'ordinateur joue pour "+nm(m[1])],
+    [/^Rematch — waiting for (.+)…$/, m=>'Revanche — en attente de '+m[1].split(', ').map(nm).join(', ')+'…'],
+    [/^(.+) won the game!$/, m=>vb(m[1],'avez gagné la partie !','a gagné la partie !')],
+    [/^(.+) wins$/, m=>nm(m[1])+' gagne'],
+    [/^Pending dice: (.+)$/, m=>'Dés à jouer : '+m[1]],
+    [/^(You|Crimson|Emerald|Amber|Cobalt):$/, m=>nm(m[1])+' :'],
+    [/^(.+) theme$/, m=>'Thème '+(THEME[m[1]]||m[1])],
+    [/^(.+) brought a token home!$/, m=>vb(m[1],'avez ramené un pion !','a ramené un pion !')],
+    [/^(.+) captured (\d+) tokens!$/, m=>vb(m[1],'avez capturé '+m[2]+' pions !','a capturé '+m[2]+' pions !')],
+    [/^(.+) captured You!$/, m=>nm(m[1])+' vous a capturé !'],
+    [/^(.+) captured (.+)!$/, m=>vb(m[1],'avez capturé '+list(m[2])+' !','a capturé '+list(m[2])+' !')],
+    [/^(.+) jailed (\d+) tokens!$/, m=>vb(m[1],'avez emprisonné '+m[2]+' pions !','a emprisonné '+m[2]+' pions !')],
+    [/^(.+) jailed You!$/, m=>nm(m[1])+' vous a emprisonné !'],
+    [/^(.+) jailed (.+)!$/, m=>vb(m[1],'avez emprisonné '+list(m[2])+' !','a emprisonné '+list(m[2])+' !')],
+    [/^(.+) freed a prisoner$/, m=>vb(m[1],'avez libéré un prisonnier','a libéré un prisonnier')],
+    [/^(.+) — no moves left$/, m=>nm(m[1])+' — aucun coup possible'],
+    [/^Back at the table — you are (\w+)$/, m=>'De retour à la table — vous êtes '+nm(m[1])],
+    [/^Difficulty: (\w+)$/, m=>'Difficulté : '+(LEVEL[m[1]]||m[1])],
+    [/^New game — (\d+) tokens each$/, m=>'Nouvelle partie — '+m[1]+' pions chacun'],
+    [/^New game — you play (\w+)$/, m=>'Nouvelle partie — vous jouez '+nm(m[1])],
+    [/^New game — you vs (\d+) AI$/, m=>'Nouvelle partie — vous contre '+m[1]+(m[1]==='1'?' ordinateur':' ordinateurs')],
+    [/^Online game on — you are (\w+)$/, m=>'Partie en ligne lancée — vous êtes '+nm(m[1])],
+    [/^(Prisoner|Wall) rule (ON|OFF)$/, m=>(m[1]==='Wall'?'Règle du mur':'Règle des prisonniers')+(m[2]==='ON'?' activée':' désactivée')],
+    [/^(.+) is back$/, m=>nm(m[1])+' est de retour'],
+    [/^⏳ (.+) has been away a while — keep waiting, or start a New Game to leave$/, m=>'⏳ '+host(m[1])+' est absent depuis un moment — attendez, ou lancez une nouvelle partie pour quitter'],
+    [/^⏳ Waiting for (.+) to reconnect…$/, m=>'⏳ En attente de la reconnexion de '+host(m[1])+'…'],
+    [/^Join my Ludo table\. Room code (\d+):$/, m=>'Rejoins ma table de Ludo. Code '+m[1]+' :'],
+  ];
+  // Whole blocks whose sentences are cut up by bold words: swapped as a piece.
+  const BLOCKS_FR=[{sel:'#rulesOverlay .rblock', fr:[
+    '<b>🎲 Le tour</b><p>Lancez le dé. Un 6 permet de relancer — continuez tant que vous faites des 6. Tous vos lancers forment une file de dés ; jouez-les ensuite, un coup par dé, dans l\'ordre de votre choix, avec les pions de votre choix. Un 6 peut aussi sortir un pion de la base (ou libérer un prisonnier). Si un pion peut avancer avec plusieurs de vos dés, touchez d\'abord le dé voulu ; touchez <b>Annuler</b> pour reprendre un coup tant qu\'il vous reste des dés à jouer.</p>',
+    '<b>♻ Jouez tous les dés</b><p>Vous devez jouer de façon à utiliser le plus de dés possible. Un choix qui laisse un dé inutilisé est interdit si un autre choix les joue tous — cette règle passe même avant la prise.</p>',
+    '<b>⚔ Les prises sont obligatoires</b><p><b>S\'arrêter</b> sur une case occupée par des pions adverses les capture <b>tous</b> — cases d\'entrée comprises. Si vous pouvez jouer tous vos dés en terminant par une prise, vous devez prendre ; s\'il y a plusieurs possibilités, vous choisissez. Mais une prise ne vous fait jamais perdre un dé : si la seule façon de jouer tous vos dés fait passer votre pion <b>par-dessus</b> l\'adversaire (passer par-dessus ne capture jamais), vous continuez et il n\'y a pas de prise.</p>',
+    '<b>⛓ Règle des prisonniers <em>(facultative)</em></b><p>Les pions capturés vont dans la prison du preneur au lieu de rentrer chez eux. Leur propriétaire doit utiliser un 6 pour en ramener un à sa base — puis un autre 6 pour le sortir.</p>',
+    '<b>🧱 Règle du mur <em>(facultative)</em></b><p>Deux pions ou plus de la même couleur sur une case forment un mur. Aucun pion ne peut le franchir et les adversaires ne peuvent pas s\'y arrêter — mais vous pouvez y ajouter vos propres pions pour l\'agrandir autant que vous voulez. Déplacez les pions empilés pour le défaire.</p>',
+    '<b>🏆 La victoire</b><p>Faites le tour du plateau dans le sens des aiguilles d\'une montre, puis remontez votre colonne de couleur. Un pion termine en arrivant sur la <b>dernière case de couleur par le compte exact</b> — un dé trop grand ne peut pas servir pour ce pion. Les pions arrivés quittent le plateau. Le premier joueur à ramener tous ses pions gagne.</p>',
+  ]}];
+  let lang='en';
+  try{
+    const saved=localStorage.getItem(STORE);
+    if(saved==='fr'||saved==='en') lang=saved;
+    else if(/^fr/i.test(navigator.language||'')) lang='fr';
+  }catch(e){ if(/^fr/i.test(navigator.language||'')) lang='fr'; }
+  const miss=new Set();
+  function key(s){ return s.replace(/\s+/g,' ').trim(); }
+  function look(k){
+    if(Object.prototype.hasOwnProperty.call(FR,k)) return FR[k];
+    for(const pair of RX){ const m=pair[0].exec(k); if(m) return pair[1](m); }
+    return null;
+  }
+  // English text in, French out (or the same text when there is nothing for it)
+  function T(s){
+    if(lang!=='fr'||typeof s!=='string') return s;
+    const k=key(s); if(!k) return s;
+    const f=look(k);
+    if(f==null){ if(/[A-Za-z]{2}/.test(k)) miss.add(k); return s; }
+    return s.match(/^\s*/)[0]+f+s.match(/\s*$/)[0];
+  }
+  const ATTRS=['placeholder','title','aria-label'];
+  function skip(el){ return !el||!!(el.closest&&el.closest('script,style,[data-noi18n]')); }
+  function doText(n){
+    const cur=n.nodeValue;
+    if(n.__fr!==undefined&&cur===n.__fr) return;       // my own French, already in place
+    n.__en=cur; n.__fr=undefined;
+    if(lang!=='fr'||skip(n.parentElement)) return;
+    const f=T(cur);
+    if(f!==cur){ n.__fr=f; n.nodeValue=f; }
+  }
+  function doAttrs(el){
+    if(skip(el)) return;
+    for(const a of ATTRS){
+      if(!el.hasAttribute(a)) continue;
+      const cur=el.getAttribute(a), st=el.__i18n||(el.__i18n={});
+      if(st[a]&&st[a].fr===cur) continue;
+      st[a]={en:cur,fr:null};
+      if(lang!=='fr') continue;
+      const f=T(cur);
+      if(f!==cur){ st[a].fr=f; el.setAttribute(a,f); }
+    }
+  }
+  function walk(root){
+    if(root.nodeType===3){ doText(root); return; }
+    if(root.nodeType!==1) return;
+    doAttrs(root);
+    const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+    let n; while((n=tw.nextNode())){ if(n.nodeType===3) doText(n); else doAttrs(n); }
+  }
+  function toEnglish(root){
+    const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+    let n; while((n=tw.nextNode())){
+      if(n.nodeType===3){ if(n.__fr!==undefined&&n.nodeValue===n.__fr) n.nodeValue=n.__en; n.__fr=undefined; }
+      else if(n.__i18n) for(const a in n.__i18n){ const st=n.__i18n[a]; if(st.fr!=null&&n.getAttribute(a)===st.fr) n.setAttribute(a,st.en); st.fr=null; }
+    }
+  }
+  // whole blocks of marked-up text (dictionary: BLOCKS_FR), swapped as a piece
+  function doBlocks(){
+    if(typeof BLOCKS_FR==='undefined') return;
+    for(const g of BLOCKS_FR) document.querySelectorAll(g.sel).forEach((el,i)=>{
+      if(g.fr[i]==null) return;
+      if(el.__enHtml===undefined){ el.__enHtml=el.innerHTML; el.setAttribute('data-noi18n',''); }
+      el.innerHTML = lang==='fr' ? g.fr[i] : el.__enHtml;
+    });
+  }
+  let titleEn=document.title;
+  function doTitle(){ document.title = lang==='fr' ? TITLE_FR : titleEn; }
+  function markButtons(){
+    document.querySelectorAll('[data-lang]').forEach(b=>{ const on=b.dataset.lang===lang; b.classList.toggle('active',on); b.classList.toggle('sel',on); });
+  }
+  function setLang(l){
+    if(l!=='fr'&&l!=='en') return;
+    const was=lang; lang=l;
+    try{ localStorage.setItem(STORE,l); }catch(e){}
+    document.documentElement.lang=l;
+    doBlocks();
+    if(was==='fr'&&l==='en') toEnglish(document.body);
+    if(l==='fr') walk(document.body);
+    doTitle(); markButtons();
+    if(typeof window.onLangChange==='function'){ try{ window.onLangChange(l); }catch(e){} }
+  }
+  window.T=T; window.setLang=setLang; window.getLang=()=>lang; window.__i18nMiss=miss;
+  document.documentElement.lang=lang;
+  doBlocks();
+  walk(document.body); doTitle(); markButtons();
+  new MutationObserver(list=>{
+    for(const m of list){
+      if(m.type==='characterData') doText(m.target);
+      else if(m.type==='attributes') doAttrs(m.target);
+      else m.addedNodes.forEach(walk);
+    }
+  }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});
+})();
+</script>
 <script>
 'use strict';
 /* =========================================================================
@@ -1996,7 +2233,7 @@ async function shareInvite(){
   if(!roomCode) return;
   const url=location.origin+location.pathname+'?room='+roomCode, note=document.getElementById('olShareNote');
   try{
-    if(navigator.share){ await navigator.share({title:'Join my Ludo table', text:'Join my Ludo table. Room code '+roomCode+':', url}); return; }
+    if(navigator.share){ await navigator.share({title:T('Join my Ludo table'), text:T('Join my Ludo table. Room code '+roomCode+':'), url}); return; }
   }catch(e){ if(e && e.name==='AbortError') return; }
   try{ await navigator.clipboard.writeText(url); note.textContent='Link copied. Paste it in a message to your friends.'; }
   catch(e){ note.textContent=url; }
