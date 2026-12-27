@@ -103,7 +103,8 @@ h1 .spark{color:var(--gold);-webkit-text-fill-color:var(--gold);font-size:.5em;v
   width:14px;height:14px;border-radius:50%;flex:none;
   box-shadow:0 0 10px 1px currentColor;background:currentColor;
 }
-.banner .msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.banner .msg{white-space:normal;overflow:hidden;line-height:1.25}
+.banner{cursor:default}
 .iconbtn{
   flex:none;width:42px;height:42px;border-radius:13px;cursor:pointer;
   border:1px solid var(--panel-edge);
@@ -313,7 +314,8 @@ canvas{display:block;border-radius:14px;cursor:default;touch-action:manipulation
   background:linear-gradient(180deg,var(--panel-soft),var(--panel));color:var(--text);
   border:1px solid var(--panel-edge);border-radius:99px;padding:9px 20px;
   font-weight:800;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.55);
-  opacity:0;pointer-events:none;transition:all .25s ease;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:all .25s ease;white-space:normal;
+  max-width:92vw;width:max-content;text-align:center;border-radius:22px;
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 footer{z-index:1;color:var(--text-faint);font-size:12px;padding:0 0 20px;text-align:center}
@@ -379,7 +381,7 @@ footer a{color:var(--text-dim)}
   </aside>
 </main>
 
-<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 23</span></footer>
+<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 24</span></footer>
 <div id="toast"></div>
 
 <!-- settings -->
@@ -455,6 +457,10 @@ footer a{color:var(--text-dim)}
     <div class="wname" id="winName"></div>
     <div class="actions" style="justify-content:center">
       <button class="btn" id="againBtn">Play Again</button>
+      <button class="btn ghost" id="winLeaveBtn" style="display:none">Leave table</button>
+    </div>
+    <div style="margin-top:12px">
+      <button id="winViewBtn" style="background:none;border:0;color:inherit;opacity:.75;text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:6px 10px">View board</button>
     </div>
   </div>
 </div>
@@ -1726,16 +1732,18 @@ function toast(msg){
 }
 function showOverlay(o){ o.classList.add('show'); }
 function hideOverlay(o){ o.classList.remove('show'); }
-function showWin(){
+// quiet = brought back by a tap on the banner after "View board": no fanfare the second time
+function showWin(quiet){
   const p=game.winner, won = online ? p===mySeat : controllers[p]==='human';
   document.getElementById('winEmoji').textContent = won?'🏆':'🎪';
   document.getElementById('winTitle').textContent = won?'Victory!':`${playerName(p)||SEATS[p].label} wins`;
   document.getElementById('winName').textContent = won
     ? 'All of your tokens made it home. Take a bow!'
     : 'Better luck next round — the carnival never sleeps.';
-  won?sfx.win():sfx.lose();
+  if(!quiet){ won?sfx.win():sfx.lose(); }
   const again=document.getElementById('againBtn');
   again.textContent = online ? (leftMsg ? 'Leave table' : 'Rematch') : 'Play Again';   // online: rematch keeps the room
+  document.getElementById('winLeaveBtn').style.display = (online && !leftMsg) ? '' : 'none';
   showOverlay(winOverlay);
 }
 
@@ -1849,6 +1857,23 @@ document.getElementById('againBtn').addEventListener('click', ()=>{
   if(online){ hideOverlay(winOverlay); if(leftMsg) leaveOnline(); else requestRematch(); }
   else newGame();
 });
+// The end-of-game box can be put aside to look at the board, and brought back with a tap on
+// the banner. Online it also offers a way out that says what leaving costs.
+document.getElementById('winViewBtn').addEventListener('click', ()=>{ hideOverlay(winOverlay); toast('Tap the bar at the top to bring this back'); });
+winOverlay.addEventListener('click', e=>{ if(e.target===winOverlay) hideOverlay(winOverlay); });
+document.getElementById('winLeaveBtn').addEventListener('click', ()=>{
+  ask('Leave the table?', leaveWarning() || 'This closes the table for everyone.', 'Leave table', 'Stay', ()=>{ hideOverlay(winOverlay); leaveOnline(); });
+});
+bannerEl.addEventListener('click', ()=>{
+  if(online && leftMsg){ askLeftTable(); return; }
+  if(game.winner!=null && !winOverlay.classList.contains('show')) showWin(true);
+});
+// Someone left and the table is closed: say so in a box with a way out, not only a banner.
+function askLeftTable(){
+  ask(leftMsg ? leftMsg.replace(/^🚪\s*/,'').replace(/ — the game ended\.$/,'') : 'A player left the table',
+      'The game has ended. Start a new game, or look at the board first.', 'New game', 'View board',
+      ()=>{ hideOverlay(winOverlay); leaveOnline(); });
+}
 rollBtn.addEventListener('click', ()=>{ if(myInteractiveTurn()) doRoll(); });
 dieEl.addEventListener('click', ()=>{ if(myInteractiveTurn()) doRoll(); });
 window.addEventListener('resize', resize);
@@ -2223,6 +2248,8 @@ function roomClosed(d){
     leftMsg = `🚪 ${who} left the table — the game ended.`;
     onlineEnded(leftMsg);
     document.getElementById('againBtn').textContent='Leave table';
+    document.getElementById('winLeaveBtn').style.display='none';
+    askLeftTable();
   } else {                                    // still in the lobby: the room was closed under us
     cleanupOnline(); online=false; isHost=false; mySeat=null;
     olMsg('The room was closed.', true); showOverlay(onlineOverlay);

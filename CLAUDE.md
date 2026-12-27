@@ -246,6 +246,11 @@ board.
   the AI and stand-in seats (no host hand-over yet).
 - **Own connection** (build 23): `noteSelfConn` shows "You are offline, reconnecting" in the
   banner after 2.5 s without a connection and holds the player's input until it is back.
+- **End of game and a player leaving** (build 24): the win box has **View board** (a tap
+  outside does the same; a tap on the banner brings the box back, `showWin(true)`) and, online,
+  **Leave table**, which asks first. When someone leaves, the others get a box
+  (`askLeftTable`: "X left the table", New game / View board) on top of the banner. Banner
+  and toast text now wrap on narrow screens.
 - **Invite link** (build 22, Robert 2026-12-26): every player in the lobby sees the room code
   and a "Share invite link" button (`shareInvite`: the phone's share sheet, else copy to
   clipboard, else the link as text). The link is the game's address with `?room=1234`; on load
