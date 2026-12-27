@@ -1,5 +1,17 @@
 {
   "rules": {
+    "stats": {
+      ".read": true,
+      "$game": {
+        "$day": {
+          "$key": {
+            ".write": "newData.exists() && ($game === 'draughts' || $game === 'ludo' || $game === 'fapfap' || $game === 'pick2') && $day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && $key.matches(/^[a-z0-9_]{1,24}$/)",
+            ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() + 1 : 1)"
+          }
+        }
+      }
+    },
+
     "rooms": {
       "$room": {
         ".read": "auth != null",

@@ -298,3 +298,7 @@ The turn engine is seat-based: `controllers[seat] = 'human' | 'ai'` and every ch
 - Sounds are synthesized in `sfx` — add new ones there, never audio files.
 - Bump the `build N` stamp in the footer on every push — it's how we confirm which
   version a player is running (GitHub Pages + browser caching can lag).
+
+## Visitor and game counts (2026-12-27)
+
+`pghCount('ludo', key)` (the `<script id="stats">` block) adds 1 to `stats/ludo/<UTC day>/<key>`: `start_local|online` at a person's first roll, `end_local|online` when someone wins (online, only the host counts). `database.rules.json` has the `stats` rule for all games: anyone may add exactly 1 to a counter of a known game; no deleting, no other value. Numbers show on the unlisted pocketgamehouse.com/stats.html. The Cloudflare Web Analytics line before `</body>` counts visitors.

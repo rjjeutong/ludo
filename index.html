@@ -382,7 +382,7 @@ footer a{color:var(--text-dim)}
   </aside>
 </main>
 
-<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 26</span></footer>
+<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 27</span></footer>
 <div id="toast"></div>
 
 <!-- settings -->
@@ -572,6 +572,19 @@ footer a{color:var(--text-dim)}
   </div>
 </div>
 
+<script id="stats">
+/* Anonymous game counters (2026-12-27): adds 1 to stats/<game>/<UTC day>/<key> in the shared
+   Firebase database. Counts only, nothing about the visitor. Never throws, and only runs on the
+   live site (not on a local copy). The numbers are shown on the unlisted /stats.html page. */
+window.pghCount=function(game,key){
+  try{
+    if(!/(^|\.)pocketgamehouse\.com$/.test(location.hostname)) return;
+    var day=new Date().toISOString().slice(0,10), body={}; body[key]={'.sv':{increment:1}};
+    fetch('https://checkers-online-351e3-default-rtdb.firebaseio.com/stats/'+game+'/'+day+'.json',
+      {method:'PATCH',body:JSON.stringify(body),keepalive:true}).catch(function(){});
+  }catch(e){}
+};
+</script>
 <script id="i18n">
 /* ── French / English (Robert, 2026-12-26) ──────────────────────────────────────────
    The game's own code writes English. This layer shows it in French when the player
@@ -947,6 +960,7 @@ const controllers = [];
 const isAI = p => controllers[p]==='ai';
 // ---- online drive model (all no-ops offline) ----
 let online=false, isHost=false, mySeat=null;
+let statStarted=false;                // this game has been counted as started (see pghCount)
 // While replaying a room's event log (rejoin after a reload) nothing is driven locally —
 // every seat, mine included, is fed from the log until it is caught up.
 let replaying=false, fastForward=false;
@@ -984,7 +998,7 @@ function newGame(){
   game.turn=0; game.dice=[]; game.lastRoll=null; game.selDie=null;
   game.dieChosen=false; game.undoStack=[];
   game.phase='idle'; game.allowed=[]; game.blockedIds=new Set();
-  game.mustCapture=false; game.winner=null;
+  game.mustCapture=false; game.winner=null; statStarted=false;
   game.gen++;
   anim=null; effects.length=0;
   hideOverlay(winOverlay);
@@ -1184,6 +1198,9 @@ function doRoll(forced){
   if(game.phase!=='idle') return;
   const replay = forced!==undefined;
   if(!replay && online && !drivenByMe(curSeat())) return;   // not my seat to roll
+  if(!replay && !statStarted && !isAI(curSeat())){           // a person's first roll starts the count; online, the host counts
+    statStarted=true; if(!online||isHost) pghCount('ludo',online?'start_online':'start_local');
+  }
   game.phase='rolling';
   updateDie(); updateBanner();
   sfx.roll();
@@ -1303,6 +1320,7 @@ function finishStep(){
   const p = curSeat();
   if(tokensOf(p).every(t=>t.state==='done')){
     game.winner=p; game.phase='over';
+    if(statStarted&&(!online||isHost)){ statStarted=false; pghCount('ludo',online?'end_online':'end_local'); }
     updateRoster(); updateBanner(); updateDiceQueue();
     later(showWin, 700);
     return;
@@ -2597,7 +2615,7 @@ function startOnlineGame(d){
   game.turn=(d.game.id-1) % game.order.length;           // the opening roll rotates on each rematch
   game.dice=[]; game.lastRoll=null; game.selDie=null; game.dieChosen=false;
   game.undoStack=[]; game.phase='idle'; game.allowed=[]; game.blockedIds=new Set();
-  game.mustCapture=false; game.winner=null; game.gen++;
+  game.mustCapture=false; game.winner=null; statStarted=false; game.gen++;
   anim=null; effects.length=0; remoteQueue=[]; appliedCount=0;
   if(!replay) resyncedAt=-1;
   replaying=replay; replayTotal=replay?Infinity:0; fastForward=false;
@@ -2858,5 +2876,7 @@ window.__ludo = {game, settings, newGame, legalActionsFor, computeAllowed, perfo
     presence:{...presenceOn}, winner:game.winner, sub:{...subSeats}, subReady:{...subReady}, selfOnline,
     tokens:game.tokens.map(t=>t.state+':'+t.trackIdx+':'+t.homeIdx).join('|')})};
 </script>
+<!-- Cloudflare Web Analytics: visitor counts for pocketgamehouse.com, no cookies (2026-12-27) -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "a88815cb8e8946b2825c038175680fea"}'></script>
 </body>
 </html>
