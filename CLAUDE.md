@@ -228,6 +228,15 @@ board.
   (instant `animate`, muted `tone`/`toast`) until `appliedCount >= replayTotal`; `finishReplay()`
   then re-arms the AI/roll driver for the current phase (`resumeDrive`). The same path serves
   `resyncFromLog()`.
+- **Invite link** (build 22, Robert 2026-12-26): every player in the lobby sees the room code
+  and a "Share invite link" button (`shareInvite`: the phone's share sheet, else copy to
+  clipboard, else the link as text). The link is the game's address with `?room=1234`; on load
+  `checkInviteLink()` opens the Join screen with the code filled in. The name box (`olNameRow`)
+  shows on both the pick and the join screens.
+- **Leaving asks first** (build 22): New Game in Settings, and Leave table on the lobby screen
+  during a game, go through `ask()` (`askOverlay`) with what leaving costs (`leaveWarning`):
+  it ends the game for everyone, closes the room, or gives up a seat. No question once
+  someone has already left.
 - Room rules are adopted from the host while online and restored from `localRulesBackup`
   when you leave (they used to leak into the player's saved settings).
 - Firebase compat SDK (app/database/auth) is loaded from CDN in `<head>`. To use a dedicated

@@ -379,7 +379,7 @@ footer a{color:var(--text-dim)}
   </aside>
 </main>
 
-<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 21</span></footer>
+<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 22</span></footer>
 <div id="toast"></div>
 
 <!-- settings -->
@@ -459,19 +459,33 @@ footer a{color:var(--text-dim)}
   </div>
 </div>
 
+<!-- a yes/no question over the board (leaving an online table) -->
+<div class="overlay" id="askOverlay" style="z-index:60">
+  <div class="modal" style="text-align:center">
+    <h2 id="askTitle"></h2>
+    <p class="sub" id="askNote" style="font-size:14px"></p>
+    <div class="actions" style="justify-content:center;flex-wrap:wrap">
+      <button class="btn ghost" id="askNo">Keep playing</button>
+      <button class="btn" id="askYes">Leave table</button>
+    </div>
+  </div>
+</div>
+
 <!-- online multiplayer -->
 <div class="overlay" id="onlineOverlay">
   <div class="modal">
     <h2>Play Online</h2>
     <p class="sub">Real-time games with friends — no account needed.</p>
 
-    <!-- pick -->
-    <div class="ol-screen" id="olPick">
-      <div style="margin-bottom:14px;text-align:left">
+    <!-- your name: shown on the pick and join screens (an invite link opens on Join) -->
+      <div id="olNameRow" style="margin-bottom:14px;text-align:left">
         <label class="sub" for="olNameInput" style="display:block;margin:0 0 6px">Your name (shown to the other players)</label>
         <input id="olNameInput" maxlength="16" autocomplete="nickname" placeholder="Anonymous"
                style="width:100%;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#3a356b);background:rgba(255,255,255,.06);color:inherit;box-sizing:border-box">
       </div>
+
+    <!-- pick -->
+    <div class="ol-screen" id="olPick">
       <div class="actions" style="justify-content:center;flex-wrap:wrap">
         <button class="btn" id="olCreateBtn">Create a room</button>
         <button class="btn ghost" id="olJoinScreenBtn">Join with a code</button>
@@ -501,7 +515,7 @@ footer a{color:var(--text-dim)}
       <p class="sub">Enter your host's 4-digit code:</p>
       <input id="olCodeInput" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="0000"
              style="width:100%;font-size:28px;letter-spacing:8px;text-align:center;padding:10px;border-radius:12px;border:1px solid var(--line,#3a356b);background:rgba(255,255,255,.06);color:inherit">
-      <div id="olJoinErr" class="ol-err" style="display:none;color:#ff8aa0;margin-top:8px">Room not found, full, or already started.</div>
+      <div id="olJoinErr" class="ol-err" style="display:none;color:#ff8aa0;margin-top:8px">Enter the 4-digit code.</div>
       <div class="actions">
         <button class="btn ghost" id="olJoinBack">Back</button>
         <button class="btn" id="olJoinGo">Join</button>
@@ -513,6 +527,8 @@ footer a{color:var(--text-dim)}
       <div id="olCodeWrap" style="text-align:center;margin-bottom:12px">
         <div class="sub" style="margin:0">Share this code:</div>
         <div id="olCodeDisplay" style="font-size:40px;font-weight:800;letter-spacing:10px;color:var(--accent,#ffd479)">----</div>
+        <button class="btn ghost" id="olShareBtn" style="margin-top:6px;padding:7px 16px;font-size:13px">Share invite link</button>
+        <div class="sub" id="olShareNote" style="display:none;margin:8px 0 0;word-break:break-all"></div>
       </div>
       <div id="olSeats" style="display:flex;flex-direction:column;gap:7px"></div>
       <div class="actions">
@@ -1792,7 +1808,32 @@ document.getElementById('closeRules').addEventListener('click', ()=>hideOverlay(
 rulesOverlay.addEventListener('click', e=>{ if(e.target===rulesOverlay) hideOverlay(rulesOverlay); });
 document.getElementById('closeSettings').addEventListener('click', ()=>hideOverlay(settingsOverlay));
 settingsOverlay.addEventListener('click', e=>{ if(e.target===settingsOverlay) hideOverlay(settingsOverlay); });
-document.getElementById('newGameBtn').addEventListener('click', ()=>{ hideOverlay(settingsOverlay); newGame(); toast('New game'); });
+// New Game used to drop an online table on one tap, ending the game for everyone.
+let askYesFn=null;
+const askOverlay=document.getElementById('askOverlay');
+function ask(title, note, yes, no, onYes){
+  document.getElementById('askTitle').textContent=title;
+  document.getElementById('askNote').textContent=note;
+  document.getElementById('askYes').textContent=yes;
+  document.getElementById('askNo').textContent=no;
+  askYesFn=onYes; showOverlay(askOverlay);
+}
+document.getElementById('askYes').addEventListener('click', ()=>{ const fn=askYesFn; askYesFn=null; hideOverlay(askOverlay); if(fn) fn(); });
+document.getElementById('askNo').addEventListener('click', ()=>{ askYesFn=null; hideOverlay(askOverlay); });
+askOverlay.addEventListener('click', e=>{ if(e.target===askOverlay){ askYesFn=null; hideOverlay(askOverlay); } });
+// What leaving costs, in words, for the table I am at (null = nothing to ask about)
+function leaveWarning(){
+  if(!online || !roomRef || leftMsg) return null;
+  if(gameIdOnline>0) return game.winner!=null ? 'This closes the table for everyone. Rematch keeps you all together.'
+                                              : 'This ends the online game for everyone at the table.';
+  return isHost ? 'This closes the room for everyone waiting in it.' : 'You will give up your seat at this table.';
+}
+document.getElementById('newGameBtn').addEventListener('click', ()=>{
+  hideOverlay(settingsOverlay);
+  const w=leaveWarning();
+  if(w){ ask('Leave the table?', w, 'Leave table', 'Stay', ()=>{ newGame(); toast('New game'); }); return; }
+  newGame(); toast('New game');
+});
 document.getElementById('againBtn').addEventListener('click', ()=>{
   if(online){ hideOverlay(winOverlay); if(leftMsg) leaveOnline(); else requestRematch(); }
   else newGame();
@@ -1865,6 +1906,7 @@ function olScreen(name){
   ['Pick','Create','Join','Lobby','Msg','Rejoin'].forEach(s=>{ document.getElementById('ol'+s).style.display = (s.toLowerCase()===name)?'':'none'; });
   // With a game running the lobby screen is only a look at the table: it gets a "Back to
   // game" button, because its only other button, Leave, ends the game for everyone.
+  document.getElementById('olNameRow').style.display = (name==='pick'||name==='join') ? '' : 'none';
   const inGame = online && gameIdOnline>0;
   document.getElementById('olBackBtn').style.display = inGame ? '' : 'none';
   document.getElementById('olLeaveBtn').textContent = inGame ? 'Leave table' : 'Leave';
@@ -1894,7 +1936,33 @@ function enterRoom(ref, code, seat, host){
   roomRef=ref; online=true; isHost=host; roomCode=code; mySeat=seat;
   roomData=null; leftMsg=null; presenceOn={}; absentSince={}; gameIdOnline=0;
   rememberRoom(code);
+  document.getElementById('olCodeDisplay').textContent=code;      // every player can pass the code on
+  document.getElementById('olCodeWrap').style.display='';
+  document.getElementById('olShareNote').style.display='none';
   armPresence();
+}
+// Invite link: the game's address with ?room=1234. Opening it lands on the Join screen
+// with the code typed in (checkInviteLink).
+async function shareInvite(){
+  if(!roomCode) return;
+  const url=location.origin+location.pathname+'?room='+roomCode, note=document.getElementById('olShareNote');
+  try{
+    if(navigator.share){ await navigator.share({title:'Join my Ludo table', text:'Join my Ludo table. Room code '+roomCode+':', url}); return; }
+  }catch(e){ if(e && e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(url); note.textContent='Link copied. Paste it in a message to your friends.'; }
+  catch(e){ note.textContent=url; }
+  note.style.display='';
+}
+function checkInviteLink(){
+  let code=null;
+  try{ code=new URLSearchParams(location.search).get('room'); }catch(e){}
+  if(!code || !/^\d{4}$/.test(code)) return false;
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  const st=storedRoom(); if(st && st.code===code) return false;   // my own table: the rejoin screen handles it
+  hideOverlay(settingsOverlay); olScreen('join'); showOverlay(onlineOverlay);
+  document.getElementById('olCodeInput').value=code;
+  document.getElementById('olJoinErr').style.display='none';
+  return true;
 }
 async function createRoom(){
   if(!initFirebase()) return;
@@ -1924,8 +1992,6 @@ async function createRoom(){
     }
     if(code==null){ olMsg('Could not get a free room code — please try again.', true); return; }
     enterRoom(ref, code, seats[0], true);
-    document.getElementById('olCodeDisplay').textContent=code;
-    document.getElementById('olCodeWrap').style.display='';
     listenRoom();
     olScreen('lobby');
   }catch(e){ olMsg('Error: '+e.message, true); }
@@ -1959,7 +2025,6 @@ async function joinRoom(){
     if(name) await ref.child('names/'+seat).set(name);
     else ref.child('names/'+seat).remove();              // clear a previous occupant's name
     enterRoom(ref, code, seat, false);
-    document.getElementById('olCodeWrap').style.display='none';
     listenRoom();
     olScreen('lobby');
   }catch(e){ olMsg('Error: '+e.message, true); }
@@ -1968,8 +2033,6 @@ async function joinRoom(){
 function resumeRoom(ref, code, d, seat){
   enterRoom(ref, code, seat, d.host===myUid);
   if(d.status==='playing') pendingReplay=true;          // rebuild the board from the event log
-  document.getElementById('olCodeDisplay').textContent=code;
-  document.getElementById('olCodeWrap').style.display = isHost ? '' : 'none';
   listenRoom();                                          // status 'playing' → startOnlineGame
   if(d.status==='waiting') olScreen('lobby');
 }
@@ -2373,7 +2436,11 @@ document.getElementById('olCreateBack').addEventListener('click', ()=>olScreen('
 document.getElementById('olCreateGo').addEventListener('click', createRoom);
 document.getElementById('olJoinBack').addEventListener('click', ()=>olScreen('pick'));
 document.getElementById('olJoinGo').addEventListener('click', joinRoom);
-document.getElementById('olLeaveBtn').addEventListener('click', leaveOnline);
+document.getElementById('olLeaveBtn').addEventListener('click', ()=>{
+  const w = gameIdOnline>0 ? leaveWarning() : null;      // in the lobby Leave is the plain way out
+  if(w) ask('Leave the table?', w, 'Leave table', 'Stay', leaveOnline); else leaveOnline();
+});
+document.getElementById('olShareBtn').addEventListener('click', shareInvite);
 document.getElementById('olStartBtn').addEventListener('click', hostStart);
 document.getElementById('olMsgBtn').addEventListener('click', ()=>olScreen('pick'));
 document.getElementById('olRejoinGo').addEventListener('click', doRejoin);
@@ -2393,7 +2460,7 @@ syncSettingsUI();
 resize();
 newGame();
 requestAnimationFrame(loop);
-checkRejoin();
+if(!checkInviteLink()) checkRejoin();
 // debug hook (handy in devtools / automated tests)
 window.__ludo = {game, settings, newGame, legalActionsFor, computeAllowed, performPair,
   bestOutcome, cloneToks, actionCaptureVictims, tokenById, doRoll, beginDispatch,
