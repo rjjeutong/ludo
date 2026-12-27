@@ -379,7 +379,7 @@ footer a{color:var(--text-dim)}
   </aside>
 </main>
 
-<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 22</span></footer>
+<footer>First to bring all tokens home wins · captures are mandatory · <a href="#" id="rulesLink">rules</a> · <span style="opacity:.55">build 23</span></footer>
 <div id="toast"></div>
 
 <!-- settings -->
@@ -706,12 +706,21 @@ let online=false, isHost=false, mySeat=null;
 // While replaying a room's event log (rejoin after a reload) nothing is driven locally —
 // every seat, mine included, is fed from the log until it is caught up.
 let replaying=false, fastForward=false;
-// Which seats this client generates input for: its own seat, plus AI seats if host.
-const drivenByMe   = seat => !online || (!replaying && (seat===mySeat || (isHost && controllers[seat]==='ai')));
+// Stand-in (Robert, 2026-12-26): a player who has been disconnected for a minute no longer
+// freezes the table. The host marks the seat in the room (sub/<seat>) and its computer plays
+// that seat until the player is back. subSeats mirrors the room; subReady (host only) is set
+// once the mark is confirmed by the server, and only then does the host start playing it.
+let subSeats={}, subReady={};
+const isSubbed = seat => online && !!subSeats[seat];
+// My own connection to the game server (see noteSelfConn in the Online section)
+let selfOnline=true;
+// Which seats this client generates input for: its own seat (unless the computer is standing
+// in for it), plus, if host, the AI seats and the seats it is standing in for.
+const drivenByMe   = seat => !online || (!replaying && ((seat===mySeat && !isSubbed(seat)) || (isHost && (controllers[seat]==='ai' || (isSubbed(seat) && !!subReady[seat])))));
 // Seats this client should auto-roll/auto-move for (AI it owns). Offline: every AI seat.
-const aiDrivenByMe = seat => controllers[seat]==='ai' && drivenByMe(seat);
+const aiDrivenByMe = seat => (controllers[seat]==='ai' || isSubbed(seat)) && drivenByMe(seat);
 // Can the local human touch the board / roll right now?
-const myInteractiveTurn = ()=> online ? (curSeat()===mySeat) : !isAI(curSeat());
+const myInteractiveTurn = ()=> online ? (curSeat()===mySeat && !isSubbed(mySeat) && selfOnline) : !isAI(curSeat());
 // pumpRemote() / netSend() are declared in the Online section below (hoisted).
 
 function newGame(){
@@ -923,7 +932,7 @@ function startTurn(){
   game.mustCapture=false;
   game.phase='idle';
   updateRoster(); updateBanner(); updateDie(); updateDiceQueue(); updateUndoBtn();
-  if(aiDrivenByMe(curSeat())) later(()=>{ if(game.phase==='idle') doRoll(); }, 450);
+  if(aiDrivenByMe(curSeat())) later(()=>{ if(game.phase==='idle' && aiDrivenByMe(curSeat())) doRoll(); }, 450);
   else pumpRemote();                          // online: a seat I don't drive — replay its roll
 }
 // `forced` is supplied when replaying a remote/host roll; otherwise we draw a fair value.
@@ -949,7 +958,7 @@ function doRoll(forced){
       sfx.six();
       game.phase='idle';                       // a 6 means: roll again before moving
       updateDie(); updateBanner();
-      if(aiDrivenByMe(curSeat())) later(()=>{ if(game.phase==='idle') doRoll(); }, 450);
+      if(aiDrivenByMe(curSeat())) later(()=>{ if(game.phase==='idle' && aiDrivenByMe(curSeat())) doRoll(); }, 450);
       else if(online && !drivenByMe(curSeat())) pumpRemote();
       else if(myInteractiveTurn()) toast('A 6! Roll again — you move after the rolling stops');
     } else {
@@ -974,7 +983,7 @@ function beginDispatch(){
     game.selDie = game.dice.find(d=>game.allowed.some(pr=>pr.die===d)) ?? null;
   game.dieChosen = false;                  // fresh step: a multi-die piece must be told which die
   updateDiceQueue(); updateUndoBtn();
-  if(aiDrivenByMe(p)) later(()=>{ if(game.phase==='dispatch') performPair(aiPick(p, game.allowed)); }, 250);
+  if(aiDrivenByMe(p)) later(()=>{ if(game.phase==='dispatch' && aiDrivenByMe(p)) performPair(aiPick(p, game.allowed)); }, 250);
   else if(online && !drivenByMe(p)) pumpRemote();   // replay the move this seat's owner makes
   else if(game.mustCapture && myInteractiveTurn()) toast('⚔ Capture is mandatory — capturing routes stay lit');
 }
@@ -1675,6 +1684,8 @@ function updateBanner(){
   }
   else if(online && game.phase==='over'){ msg = '🚪 A player left — the game ended.'; warn=true; }
   else if(replaying) msg = 'Catching up…';
+  else if(online && !selfOnline){ msg = '📡 You are offline — reconnecting…'; warn=true; }
+  else if(online && isSubbed(p)){ msg = p===mySeat ? '🤖 The computer is holding your seat — one moment…' : `🤖 The computer is playing for ${seatName(p)}`; }
   else if(away){ msg = away; warn=true; }
   else if(!mine) msg = `${seatName(p)} is ${game.phase==='dispatch'?'moving':'rolling'}…`;
   else if(game.phase==='dispatch'){
@@ -1698,7 +1709,7 @@ function updateRoster(){
     row.style.setProperty('--pc', SEATS[p].main);
     const minis = tokensOf(p).map(t=>`<i class="${t.state}"></i>`).join('');
     const held = jailedBy(p).length;
-    row.innerHTML=`<span class="dot"></span><span class="pname">${esc(seatName(p))}</span>${online&&controllers[p]==='human'&&!seatOnline(p)?'<span class="away">away</span>':''}
+    row.innerHTML=`<span class="dot"></span><span class="pname">${esc(seatName(p))}</span>${isSubbed(p)?'<span class="away">🤖 auto</span>':(online&&controllers[p]==='human'&&!seatOnline(p)?'<span class="away">away</span>':'')}
       <span class="mini">${minis}</span>
       ${held?`<span class="jailbadge" title="prisoners held">⛓${held}</span>`:''}
       <span class="think"><b></b><b></b><b></b></span>`;
@@ -1935,6 +1946,7 @@ function setSize(n){ olCfg.size=n; if(olCfg.ai>n-1) olCfg.ai=n-1;
 function enterRoom(ref, code, seat, host){
   roomRef=ref; online=true; isHost=host; roomCode=code; mySeat=seat;
   roomData=null; leftMsg=null; presenceOn={}; absentSince={}; gameIdOnline=0;
+  subSeats={}; subReady={}; subPending={};
   rememberRoom(code);
   document.getElementById('olCodeDisplay').textContent=code;      // every player can pass the code on
   document.getElementById('olCodeWrap').style.display='';
@@ -2068,9 +2080,89 @@ function forgetRejoin(){ rejoinData=null; forgetRoom(); closeOnlineOverlay(); }
 function armPresence(){
   disarmPresence();
   connRef=_fbDb.ref('.info/connected');
-  connListener=connRef.on('value', s=>{ if(s.val()===true) refreshPresence(); });
+  connListener=connRef.on('value', s=>{ noteSelfConn(s.val()===true); if(s.val()===true) refreshPresence(); });
 }
-function disarmPresence(){ if(connRef && connListener) connRef.off('value', connListener); connRef=connListener=null; }
+function disarmPresence(){
+  if(connRef && connListener) connRef.off('value', connListener); connRef=connListener=null;
+  if(selfOffTimer){ clearTimeout(selfOffTimer); selfOffTimer=null; }
+  selfOnline=true;
+}
+// My own connection. While it is down the banner says so and my input is held: a move made
+// offline would only reach the table later, possibly after the computer took my seat.
+let selfOffTimer=null;
+function noteSelfConn(on){
+  if(on){
+    if(selfOffTimer){ clearTimeout(selfOffTimer); selfOffTimer=null; }
+    if(!selfOnline){ selfOnline=true; updateBanner(); updateDie(); }
+    return;
+  }
+  if(selfOffTimer || !selfOnline) return;
+  selfOffTimer=setTimeout(()=>{ selfOffTimer=null; selfOnline=false; updateBanner(); updateDie(); }, 2500);   // ignore a blink
+}
+
+/* ---- stand-in for an absent player ---- */
+const SUB_AFTER_MS=60000;                    // how long a player may be away before the computer steps in
+let subPending={}, subTimer=null, subResynced=false;
+// Every client: mirror sub/<seat> from the room.
+function syncSubs(d){
+  const now=d.sub||{}; let changed=false, mineStarted=false;
+  for(const s of (d.seats||[])){
+    const v=!!now[s];
+    if(!!subSeats[s]===v) continue;
+    changed=true;
+    if(v) subSeats[s]=true; else { delete subSeats[s]; delete subReady[s]; }
+    if(gameIdOnline>0 && !replaying){
+      if(s===mySeat){ if(v) mineStarted=true; else toast('You are back — your seat is yours again'); }
+      else toast(v ? `🤖 The computer is playing for ${seatName(s)} until they are back` : `${seatName(s)} is back`);
+    }
+  }
+  if(isHost) hostManageSubs(d);
+  if(!changed || gameIdOnline===0) return;
+  updateBanner(); updateRoster(); updateDie();
+  // The computer took my seat while I was away: whatever I did offline never reached the
+  // table, so rebuild my board from the room's log before anything else.
+  if(mineStarted && !replaying){ resyncFromLog(); return; }
+  kickDrive();
+}
+// Host only: start a stand-in for a seat that has been away long enough, end it when the
+// player is back.
+function hostManageSubs(d){
+  if(!isHost || !roomRef || !d || d.status!=='playing' || leftMsg) return;
+  let nextCheck=Infinity;
+  for(const s of d.seats){
+    if(d.ctl[s]!=='human' || s===mySeat || !(d.players && d.players[s])) continue;
+    const on=seatOnline(s), marked=!!(d.sub && d.sub[s]);
+    if(on){ if(marked) endSub(s); continue; }
+    if(marked){ if(!subReady[s] && !subPending[s] && !replaying){ subReady[s]=true; kickDrive(); } continue; }
+    const gone=Date.now()-(absentSince[s]||Date.now());
+    if(gone>=SUB_AFTER_MS) startSub(s); else nextCheck=Math.min(nextCheck, SUB_AFTER_MS-gone+200);
+  }
+  if(subTimer){ clearTimeout(subTimer); subTimer=null; }
+  if(nextCheck<Infinity) subTimer=setTimeout(()=>{ subTimer=null; if(roomData) hostManageSubs(roomData); }, nextCheck);
+}
+function startSub(s){
+  if(subPending[s] || !roomRef) return;
+  subPending[s]=true;
+  const ref=roomRef;
+  // Play the seat only once the server has confirmed the mark, and a moment later: by then
+  // every move the player managed to send before it has reached this client.
+  ref.child('sub/'+s).set(true).then(()=>{
+    setTimeout(()=>{
+      delete subPending[s];
+      if(ref!==roomRef || !roomData) return;
+      hostManageSubs(roomData);              // sets subReady and starts playing, or ends it if they are back
+    }, 1500);
+  }).catch(()=>{ delete subPending[s]; });
+}
+function endSub(s){
+  delete subReady[s];                        // stop playing the seat at once; the player takes over where it stands
+  if(roomRef) roomRef.child('sub/'+s).remove().catch(()=>{});
+}
+// Who drives the current seat may just have changed: start the computer or wait for the owner.
+function kickDrive(){
+  if(!online || replaying || gameIdOnline===0 || game.winner!=null || game.phase==='over') return;
+  resumeDrive(); pumpRemote();
+}
 function refreshPresence(){
   if(!roomRef || mySeat==null) return;
   const pr=roomRef.child('presence/'+mySeat);
@@ -2098,7 +2190,7 @@ function awaitingSeat(){
   if(!online || !roomData || game.phase==='over' || game.winner!=null || replaying) return null;
   const p=curSeat(); if(p==null) return null;
   let s=null, who=null;
-  if(controllers[p]==='human' && p!==mySeat && !seatOnline(p)){ s=p; who=seatName(p); }
+  if(controllers[p]==='human' && p!==mySeat && !seatOnline(p) && !isSubbed(p)){ s=p; who=seatName(p); }
   else if(controllers[p]==='ai' && !isHost){ const h=hostSeat(); if(h>=0 && !seatOnline(h)){ s=h; who=`the host (${seatName(h)})`; } }
   if(s==null) return null;
   const long = absentSince[s] && Date.now()-absentSince[s]>=PRESENCE_GRACE_MS;
@@ -2152,6 +2244,7 @@ function listenRoom(){
       return;
     }
     updatePresence(d);
+    syncSubs(d);
     const humanSeats=d.seats.filter(s=>d.ctl[s]==='human');
     const allHere=humanSeats.every(s=>d.players && d.players[s] && seatOnline(s));
     if(onlineOverlay.classList.contains('show')){
@@ -2162,7 +2255,7 @@ function listenRoom(){
     // any status='playing' with a new game id (re)starts the synced game on every client
     if(d.status==='playing' && d.game && d.game.id!==gameIdOnline){ startOnlineGame(d); }
     // rematch: once every human has flagged it, the host bumps the game id and clears flags
-    if(isHost && d.status==='playing' && d.rematch && humanSeats.every(s=>d.rematch[s]) && d.game && d.game.id===gameIdOnline){
+    if(isHost && d.status==='playing' && d.rematch && humanSeats.every(s=>d.rematch[s] || (d.sub && d.sub[s])) && d.game && d.game.id===gameIdOnline){
       roomRef.update({ 'game/id': d.game.id+1, rematch:null });
     }
     if(game.winner!=null) updateBanner();      // "waiting for X to rematch"
@@ -2249,7 +2342,8 @@ function expectedEventUid(seat){
 function validEvent(e){
   if(!e || typeof e!=='object') return false;
   if(!Number.isInteger(e.seat) || e.seat<0 || e.seat>3) return false;
-  if(!e.uid || e.uid!==expectedEventUid(e.seat)) return false;
+  // the seat's own player, or the host (AI seats, and seats it stood in for)
+  if(!e.uid || !roomData || (e.uid!==expectedEventUid(e.seat) && e.uid!==roomData.host)) return false;
   if(e.n!==undefined && !(Number.isInteger(e.n) && e.n>=0)) return false;
   if(e.k==='roll') return Number.isInteger(e.v) && e.v>=1 && e.v<=6;
   if(e.k==='act') return (e.type==='enter'||e.type==='move'||e.type==='free')
@@ -2270,11 +2364,14 @@ function attachEvents(replay){
   if(eventsListener && eventsRef) eventsRef.off('child_added', eventsListener);
   eventsRef=roomRef.child('events/g'+gameIdOnline); eventsListener=null;
   const ref=eventsRef;
+  const canon=new Map();                    // replay: event number -> the log entry that counts
   const attach=()=>{
     eventsListener=ref.on('child_added', snap=>{
       const e=snap.val();
       if(!validEvent(e)) return;            // malformed or spoofed — drop it
-      if(drivenByMe(e.seat)) return;        // my own event echoing back — already applied locally
+      if(!replaying && e.uid===myUid) return;   // my own event echoing back — already applied locally
+      // replay: of two entries with the same number only the chosen one counts (see below)
+      if(replaying && typeof e.n==='number' && canon.has(e.n) && canon.get(e.n)!==snap.key) return;
       queueRemote(e);
       if(replaying) drainReplay(); else pumpRemote();
     });
@@ -2282,7 +2379,18 @@ function attachEvents(replay){
   if(!replay){ attach(); return; }
   // rejoin: learn how long the log is, then let child_added feed every event through
   // the engine at full speed until we've caught up
-  ref.once('value').then(s=>{ if(ref!==eventsRef) return; replayTotal=s.numChildren(); attach(); checkReplayDone(); })
+  // (the length is the run of event numbers 0,1,2… present in the log, so a stray or
+  // duplicate entry can never leave the replay waiting for events that will not come)
+  ref.once('value').then(s=>{ if(ref!==eventsRef) return;
+      // Two entries can carry the same number when a player's offline moves reach the room
+      // after the computer took the seat: the host's entry is the one the table played.
+      let plain=0;
+      s.forEach(c=>{ const e=c.val(); if(!validEvent(e)) return;
+        if(typeof e.n!=='number'){ plain++; return; }
+        if(!canon.has(e.n) || (e.uid===roomData.host && canon.get(e.n).uid!==roomData.host)) canon.set(e.n, {key:c.key, uid:e.uid}); });
+      let k=0; while(canon.has(k)) k++;
+      for(const [n,v] of canon) canon.set(n, v.key);
+      replayTotal = canon.size ? k : plain; attach(); checkReplayDone(); })
     .catch(()=>{ if(ref!==eventsRef) return; replayTotal=0; attach(); checkReplayDone(); });
 }
 function netSend(e){ if(!eventsRef || replaying) return; e.n=appliedCount++; e.uid=myUid; e.ts=Date.now(); eventsRef.push(e); }
@@ -2293,7 +2401,6 @@ function pumpRemote(){
     if(e.n<appliedCount){ remoteQueue.shift(); return pumpRemote(); }   // already applied
     if(e.n>appliedCount) return;                                         // a gap — wait for the missing event
   }
-  if(!replaying && drivenByMe(e.seat)){ remoteQueue.shift(); return pumpRemote(); }
   if(game.phase!=='idle' && game.phase!=='dispatch') return;            // engine busy — pumped again when it settles
   const expectRoll = game.phase==='idle';
   const fits = e.seat===curSeat() && ((expectRoll && e.k==='roll') || (!expectRoll && e.k==='act'));
@@ -2340,6 +2447,7 @@ function checkReplayDone(){ if(replaying && appliedCount>=replayTotal) finishRep
 function finishReplay(){
   replaying=false; fastForward=false; replayTotal=0;
   updateRoster(); updateBanner(); updateDie(); updateDiceQueue(); updateUndoBtn();
+  if(isHost && roomData) hostManageSubs(roomData);
   resumeDrive();
   pumpRemote();
   toast(`Back at the table — you are ${SEATS[mySeat].label}`);
@@ -2347,8 +2455,8 @@ function finishReplay(){
 // After a replay the engine sits wherever the log ended; kick any seat I drive.
 function resumeDrive(){
   const p=curSeat();
-  if(game.phase==='idle' && aiDrivenByMe(p)) later(()=>{ if(game.phase==='idle') doRoll(); }, 450);
-  else if(game.phase==='dispatch' && aiDrivenByMe(p)) later(()=>{ if(game.phase==='dispatch') performPair(aiPick(p, game.allowed)); }, 250);
+  if(game.phase==='idle' && aiDrivenByMe(p)) later(()=>{ if(game.phase==='idle' && aiDrivenByMe(p)) doRoll(); }, 450);
+  else if(game.phase==='dispatch' && aiDrivenByMe(p)) later(()=>{ if(game.phase==='dispatch' && aiDrivenByMe(p)) performPair(aiPick(p, game.allowed)); }, 250);
 }
 
 /* ---- rematch / disconnect / chat ---- */
@@ -2360,7 +2468,7 @@ function requestRematch(){
 // Who we're still waiting on after pressing Rematch (null = not waiting)
 function rematchWaitingOn(){
   if(!online || !roomData || !roomData.rematch || !roomData.rematch[mySeat] || leftMsg) return null;
-  const pending=roomData.seats.filter(s=>roomData.ctl[s]==='human' && !roomData.rematch[s]);
+  const pending=roomData.seats.filter(s=>roomData.ctl[s]==='human' && !roomData.rematch[s] && !isSubbed(s));
   return pending.length ? pending.map(s=>seatName(s)).join(', ') : null;
 }
 function onlineEnded(text){
@@ -2413,6 +2521,8 @@ function cleanupOnline(){
   roomData=null; gameIdOnline=0; remoteQueue=[]; roomCode=null; appliedCount=0;
   replaying=false; fastForward=false; pendingReplay=false; leftMsg=null; presenceOn={}; absentSince={};
   if(absentTimer){ clearTimeout(absentTimer); absentTimer=null; }
+  if(subTimer){ clearTimeout(subTimer); subTimer=null; }
+  subSeats={}; subReady={}; subPending={};
   if(localRulesBackup){                     // your own rules come back once you leave the table
     Object.assign(settings, localRulesBackup); localRulesBackup=null;
     syncSettingsUI();
@@ -2469,7 +2579,7 @@ window.__ludo = {game, settings, newGame, legalActionsFor, computeAllowed, perfo
   tokenXY, viewRot, unrotatePoint, kickSeat, doRejoin, resyncFromLog,
   net:()=>({online, isHost, mySeat, roomCode, gameIdOnline, phase:game.phase, turn:curSeat(),
     controllers:[...controllers], queue:remoteQueue.length, appliedCount, replaying, leftMsg,
-    presence:{...presenceOn}, winner:game.winner,
+    presence:{...presenceOn}, winner:game.winner, sub:{...subSeats}, subReady:{...subReady}, selfOnline,
     tokens:game.tokens.map(t=>t.state+':'+t.trackIdx+':'+t.homeIdx).join('|')})};
 </script>
 </body>

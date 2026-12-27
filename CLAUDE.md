@@ -228,6 +228,24 @@ board.
   (instant `animate`, muted `tone`/`toast`) until `appliedCount >= replayTotal`; `finishReplay()`
   then re-arms the AI/roll driver for the current phase (`resumeDrive`). The same path serves
   `resyncFromLog()`.
+- **Stand-in for an absent player** (build 23, Robert 2026-12-26: "computer steps in
+  automatically"): a player disconnected for 60 s (`SUB_AFTER_MS`) no longer freezes the table.
+  The host writes `sub/<seat> = true` (`hostManageSubs`/`startSub`) and its computer plays that
+  seat; when the player's presence is back the host removes the mark (`endSub`) and the player
+  carries on from where the seat stands. `subSeats` mirrors the room on every client
+  (`syncSubs`); `subReady` (host) is set only once the server has confirmed the mark plus 1.5 s,
+  so every move the player sent before it has arrived. `drivenByMe`/`aiDrivenByMe`/
+  `myInteractiveTurn` read both, and every AI timer rechecks who drives when it fires. A player
+  who finds their own seat marked rebuilds from the log (`resyncFromLog`). Events for a human
+  seat are valid from that player or from the host. If a move made offline reaches the room
+  after the stand-in started, the log holds two entries with one number: live clients drop the
+  late one, and a replay keeps the host's (`canon` in `attachEvents`); `database.rules.json`
+  also refuses such a write (the `sub` clause on events) once those rules are in the Firebase
+  console. Roster tag "🤖 auto", banner "The computer is playing for X". A subbed seat counts
+  as agreeing to a rematch. The host's own seat is never subbed: an absent HOST still stalls
+  the AI and stand-in seats (no host hand-over yet).
+- **Own connection** (build 23): `noteSelfConn` shows "You are offline, reconnecting" in the
+  banner after 2.5 s without a connection and holds the player's input until it is back.
 - **Invite link** (build 22, Robert 2026-12-26): every player in the lobby sees the room code
   and a "Share invite link" button (`shareInvite`: the phone's share sheet, else copy to
   clipboard, else the link as text). The link is the game's address with `?room=1234`; on load

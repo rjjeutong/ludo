@@ -52,7 +52,7 @@
         "events": {
           "$gid": {
             "$evt": {
-              ".write": "auth != null && $room.beginsWith('ludo-') && !data.exists() && newData.child('uid').val() === auth.uid && data.parent().parent().parent().child('members').child(auth.uid).exists()",
+              ".write": "auth != null && $room.beginsWith('ludo-') && !data.exists() && newData.child('uid').val() === auth.uid && data.parent().parent().parent().child('members').child(auth.uid).exists() && (data.parent().parent().parent().child('host').val() === auth.uid || (newData.child('seat').val() === 0 && !data.parent().parent().parent().child('sub').child('0').exists()) || (newData.child('seat').val() === 1 && !data.parent().parent().parent().child('sub').child('1').exists()) || (newData.child('seat').val() === 2 && !data.parent().parent().parent().child('sub').child('2').exists()) || (newData.child('seat').val() === 3 && !data.parent().parent().parent().child('sub').child('3').exists()))",
               ".validate": "!$room.beginsWith('ludo-') || (newData.hasChildren(['k','seat','uid','ts']) && (newData.child('k').val() === 'roll' || newData.child('k').val() === 'act') && newData.child('seat').isNumber() && newData.child('seat').val() >= 0 && newData.child('seat').val() <= 3 && newData.child('ts').isNumber() && (!newData.child('n').exists() || newData.child('n').isNumber()))"
             }
           }
