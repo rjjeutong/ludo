@@ -14,7 +14,7 @@
 
         "members": {
           "$uid": {
-            ".write": "auth != null && $room.beginsWith('ludo-') && $uid === auth.uid",
+            ".write": "auth != null && $room.beginsWith('ludo-') && $uid === auth.uid && (!newData.exists() || (newData.val() === 0 && data.parent().parent().child('players').child('0').val() === auth.uid) || (newData.val() === 1 && data.parent().parent().child('players').child('1').val() === auth.uid) || (newData.val() === 2 && data.parent().parent().child('players').child('2').val() === auth.uid) || (newData.val() === 3 && data.parent().parent().child('players').child('3').val() === auth.uid))",
             ".validate": "!$room.beginsWith('ludo-') || newData.isNumber()"
           }
         },
@@ -40,7 +40,7 @@
         },
 
         "status": {
-          ".write": "auth != null && $room.beginsWith('ludo-') && newData.val() === 'abandoned' && data.parent().child('members').child(auth.uid).exists()"
+          ".write": "auth != null && $room.beginsWith('ludo-') && newData.val() === 'abandoned' && (data.parent().child('players').child('0').val() === auth.uid || data.parent().child('players').child('1').val() === auth.uid || data.parent().child('players').child('2').val() === auth.uid || data.parent().child('players').child('3').val() === auth.uid)"
         },
 
         "rematch": {
